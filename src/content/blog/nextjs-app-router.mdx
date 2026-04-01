@@ -1,0 +1,124 @@
+---
+title: "Next.js App Router: What Changed and Why It Matters"
+date: "2026-02-20"
+summary: "A practical breakdown of the App Router's key concepts — Server Components, file-based layout nesting, Server Actions, and the data fetching model — and how they compare to the Pages Router."
+tags: ["Next.js", "React", "TypeScript", "Web Dev"]
+coverColor: "#ff6584"
+---
+
+## Why the App Router Exists
+
+The Pages Router served Next.js well for years, but it had limitations: all components ran on the client by default, data fetching was tied to specific functions (`getServerSideProps`, `getStaticProps`), and layouts required workarounds.
+
+The App Router (introduced in Next.js 13, stable in 13.4) solves these by embracing **React Server Components (RSC)** at its core.
+
+## React Server Components by Default
+
+The most important shift: in the App Router, **every component is a Server Component by default**. To opt into the client (browser), you add `"use client"` at the top of a file.
+
+```tsx
+// Server Component — no "use client"
+// Runs only on the server. Can be async. No useState/useEffect.
+export default async function Page() {
+  const data = await fetch("https://api.example.com/posts");
+  const posts = await data.json();
+  return <PostList posts={posts} />;
+}
+```
+
+```tsx
+"use client";
+// Client Component — can use hooks, browser APIs, event listeners
+import { useState } from "react";
+
+export function Counter() {
+  const [count, setCount] = useState(0);
+  return <button onClick={() => setCount((c) => c + 1)}>{count}</button>;
+}
+```
+
+## File Conventions
+
+The App Router uses a specific set of file names for each purpose:
+
+| File            | Purpose                                |
+| --------------- | -------------------------------------- |
+| `page.tsx`      | Route UI — what's rendered at that URL |
+| `layout.tsx`    | Shared UI wrapping child routes        |
+| `loading.tsx`   | Automatic Suspense boundary            |
+| `error.tsx`     | Error boundary for a route segment     |
+| `not-found.tsx` | Custom 404 for that segment            |
+| `route.ts`      | API endpoint (replaces `pages/api/`)   |
+
+## Nested Layouts Without Any Tricks
+
+One of the biggest improvements. A layout at `/app/blog/layout.tsx` automatically wraps all routes under `/blog` — no explicit wiring needed:
+
+```
+app/
+  layout.tsx          ← wraps everything
+  blog/
+    layout.tsx        ← wraps /blog and /blog/[slug]
+    page.tsx          ← /blog
+    [slug]/
+      page.tsx        ← /blog/my-post
+```
+
+Each layout **persists across navigation** — it doesn't unmount when navigating between pages sharing the same layout. Perfect for sidebar navigation.
+
+## Data Fetching: Just `async/await`
+
+No more `getServerSideProps`. Any Server Component can be async:
+
+```tsx
+export default async function BlogPage() {
+  // This runs on the server at request time
+  const posts = await db.post.findMany({ orderBy: { date: "desc" } });
+
+  return <PostGrid posts={posts} />;
+}
+```
+
+For static data you want cached:
+
+```tsx
+const data = await fetch("https://api.example.com/posts", {
+  next: { revalidate: 3600 }, // revalidate every hour
+});
+```
+
+## Server Actions
+
+Server Actions let you write server-side logic (like form submission) directly in your component file, without creating a separate API route:
+
+```tsx
+async function submitForm(formData: FormData) {
+  "use server";
+  const email = formData.get("email");
+  await db.subscriber.create({ data: { email } });
+}
+
+export default function NewsletterForm() {
+  return (
+    <form action={submitForm}>
+      <input name="email" type="email" />
+      <button type="submit">Subscribe</button>
+    </form>
+  );
+}
+```
+
+## When to Use `"use client"`
+
+The golden rule: **push `"use client"` as far down the component tree as possible**. Keep data fetching and business logic in Server Components. Only add `"use client"` where you actually need:
+
+- `useState` / `useReducer`
+- `useEffect`
+- Browser-only APIs (`window`, `localStorage`, `canvas`)
+- Event listeners (`onClick`, `onChange`)
+
+## Wrapping Up
+
+The App Router represents a fundamental shift in how Next.js apps are structured. The learning curve is real, but the payoff — less JavaScript shipped to the client, simpler data fetching, proper layout nesting — is well worth it.
+
+Start with the official docs migrations guide, and don't try to port everything at once.

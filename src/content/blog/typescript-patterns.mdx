@@ -1,0 +1,144 @@
+---
+title: "TypeScript Patterns I Use Every Day"
+date: "2026-01-10"
+summary: "A collection of TypeScript patterns that make your code more expressive, safer, and easier to refactor — discriminated unions, template literal types, satisfies, and more."
+tags: ["TypeScript", "JavaScript", "Patterns"]
+coverColor: "#43e97b"
+---
+
+## Why These Patterns Matter
+
+TypeScript is only as useful as how you use it. You can write TypeScript that's essentially annotated JavaScript, or you can lean into the type system to catch entire categories of bugs before they reach production.
+
+These are the patterns I reach for constantly.
+
+## 1. Discriminated Unions
+
+When a type can be in multiple states, encode the state in the type itself:
+
+```ts
+type AsyncState<T> =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "success"; data: T }
+  | { status: "error"; error: string };
+```
+
+Now TypeScript knows that `data` is only accessible when `status === "success"`, and can enforce that everywhere you switch on this type:
+
+```ts
+function render(state: AsyncState<User>) {
+  switch (state.status) {
+    case "loading": return <Spinner />;
+    case "error":   return <Error message={state.error} />;
+    case "success": return <Profile user={state.data} />; // data is User here
+    case "idle":    return null;
+  }
+}
+```
+
+## 2. `satisfies` Operator
+
+Use `satisfies` when you want type-checking _without_ widening the type:
+
+```ts
+const ROUTES = {
+  home: "/",
+  about: "/about",
+  blog: "/blog",
+} satisfies Record<string, string>;
+
+// TypeScript knows this is "/" not just string
+const home = ROUTES.home; // type: "/"
+```
+
+Without `satisfies`, using `const ROUTES: Record<string, string>` would lose the literal types.
+
+## 3. Template Literal Types
+
+Build string types programmatically:
+
+```ts
+type EventName = "click" | "focus" | "blur";
+type Handler = `on${Capitalize<EventName>}`;
+// type Handler = "onClick" | "onFocus" | "onBlur"
+```
+
+Great for CSS property names, event handlers, and API route patterns.
+
+## 4. Infer in Conditional Types
+
+Extract inner types from generic wrappers:
+
+```ts
+type UnwrapPromise<T> = T extends Promise<infer U> ? U : T;
+
+type Result = UnwrapPromise<Promise<string>>; // string
+type Same = UnwrapPromise<number>; // number
+```
+
+## 5. `as const` for Locked-Down Objects
+
+Freeze objects and arrays to their literal types:
+
+```ts
+const STATUS = ["pending", "active", "archived"] as const;
+type Status = (typeof STATUS)[number]; // "pending" | "active" | "archived"
+```
+
+Now `Status` automatically stays in sync with the array — change the array, the type updates.
+
+## 6. Mapped Types for Transformation
+
+Transform every property in a type:
+
+```ts
+// Make all nested properties optional
+type DeepPartial<T> = {
+  [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K];
+};
+
+// Create a "readonly" variant of any type
+type Immutable<T> = {
+  readonly [K in keyof T]: Immutable<T[K]>;
+};
+```
+
+## 7. Branded Types for Safety
+
+Prevent mixing up types that have the same underlying shape:
+
+```ts
+type UserId = string & { readonly __brand: "UserId" };
+type PostId = string & { readonly __brand: "PostId" };
+
+function getUser(id: UserId) {
+  /* ... */
+}
+
+const userId = "abc" as UserId;
+const postId = "abc" as PostId;
+
+getUser(userId); // ✓
+getUser(postId); // ✗ TypeScript error
+getUser("abc"); // ✗ TypeScript error
+```
+
+This is invaluable in domain-heavy codebases where you have many ID types.
+
+## 8. `Extract` and `Exclude`
+
+Filter a union type:
+
+```ts
+type A = "cat" | "dog" | "fish" | "bird";
+
+type Mammals = Extract<A, "cat" | "dog">; // "cat" | "dog"
+type NotFish = Exclude<A, "fish">; // "cat" | "dog" | "bird"
+```
+
+## Wrapping Up
+
+These patterns don't require advanced generics knowledge to start using — `satisfies`, `as const`, and discriminated unions can be adopted today in any codebase and immediately reduce bugs.
+
+The theme across all of them: **encode your intent in the type system so TypeScript can enforce it for you**.

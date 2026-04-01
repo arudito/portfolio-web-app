@@ -1,0 +1,140 @@
+---
+title: "Building a Particle Canvas in React — No Libraries"
+date: "2026-03-15"
+summary: "A step-by-step guide to creating an animated particle network effect using only the Canvas API and React hooks. No three.js, no external dependencies."
+tags: ["React", "Canvas API", "Animation", "Tutorial"]
+coverColor: "#6c63ff"
+---
+
+## Introduction
+
+Particle animations are everywhere — from hero sections to loading screens. Most tutorials reach for `three.js` or `tsParticles`, but sometimes the built-in Canvas API is all you need.
+
+In this post we'll build a self-contained particle network component in React using:
+
+- `useRef` to access the canvas element
+- `useEffect` to start and clean up the animation loop
+- `ResizeObserver` to handle responsive resizing
+- Pure `requestAnimationFrame` for the loop
+
+## Setting Up the Canvas
+
+```tsx
+"use client";
+
+import { useEffect, useRef } from "react";
+
+export function ParticleCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let animId: number;
+
+    canvas.width = canvas.offsetWidth;
+    canvas.height = canvas.offsetHeight;
+
+    // ... setup particles, draw loop
+
+    return () => cancelAnimationFrame(animId);
+  }, []);
+
+  return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />;
+}
+```
+
+## Defining Particles
+
+Each particle has a position, velocity, radius, color, and opacity:
+
+```ts
+type Particle = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  r: number;
+  alpha: number;
+  color: string;
+};
+```
+
+## The Draw Loop
+
+The key is the `requestAnimationFrame` loop — clear the canvas, update positions, bounce off walls, draw, and request the next frame:
+
+```ts
+const draw = () => {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for (const p of particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+
+    if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
+    if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.color;
+    ctx.globalAlpha = p.alpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  animId = requestAnimationFrame(draw);
+};
+```
+
+## Drawing the Network Lines
+
+The effect that makes it look like a "network" is drawing lines between particles that are close to each other, with opacity that fades as they get further apart:
+
+```ts
+for (let i = 0; i < particles.length; i++) {
+  for (let j = i + 1; j < particles.length; j++) {
+    const dx = particles[i].x - particles[j].x;
+    const dy = particles[i].y - particles[j].y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist < 100) {
+      ctx.beginPath();
+      ctx.moveTo(particles[i].x, particles[i].y);
+      ctx.lineTo(particles[j].x, particles[j].y);
+      ctx.strokeStyle = "#6c63ff";
+      ctx.globalAlpha = (1 - dist / 100) * 0.15;
+      ctx.lineWidth = 0.5;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+```
+
+> **Performance note:** The nested loop is O(n²). Keep the particle count under ~80 to stay smooth on mobile. For larger counts, consider spatial hashing.
+
+## Handling Resize
+
+Without resize handling, the canvas will pixelate when the window is resized:
+
+```ts
+const ro = new ResizeObserver(() => {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  // reinitialize particles
+  init();
+});
+ro.observe(canvas);
+```
+
+Don't forget to disconnect the observer in your cleanup function!
+
+## Conclusion
+
+That's all it takes — no three.js, no bloat. The Canvas API is incredibly powerful for this kind of effect, and keeping it dependency-free means faster load times.
+
+Check out the live version in the hero section of this very portfolio!
