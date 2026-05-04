@@ -55,4 +55,12 @@ export const TOOLS: Tool[] = [
     color: "#a18cd1",
     icon: "Aa",
   },
+  {
+    slug: "cv-builder",
+    title: "CV Builder",
+    description:
+      "Build an ATS-optimized, recruiter-winning CV with impact-driven bullets and PDF export.",
+    color: "#ff6b6b",
+    icon: "CV",
+  },
 ];

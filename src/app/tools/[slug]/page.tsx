@@ -8,6 +8,7 @@ import RegexTester from "@/components/tools/RegexTester";
 import MarkdownPreviewer from "@/components/tools/MarkdownPreviewer";
 import Base64Tool from "@/components/tools/Base64Tool";
 import WordCounter from "@/components/tools/WordCounter";
+import CVBuilder from "@/components/tools/CVBuilder";
 
 const TOOL_COMPONENTS: Record<string, React.ComponentType> = {
   "json-formatter": JsonFormatter,
@@ -16,6 +17,7 @@ const TOOL_COMPONENTS: Record<string, React.ComponentType> = {
   "markdown-previewer": MarkdownPreviewer,
   base64: Base64Tool,
   "word-counter": WordCounter,
+  "cv-builder": CVBuilder,
 };
 
 export async function generateStaticParams() {
